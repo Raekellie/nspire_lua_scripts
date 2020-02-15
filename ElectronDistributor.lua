@@ -12,11 +12,12 @@ local orbitals = {
     f = 14
 }
 -- 1s < 2s < 2p < 3s < 3p < 4s < 3d
-local levels = {
+local shell_list = {
     {"1s", orbitals["s"]}, -- 1s
-    {"2s", orbitals["s"]}, {"2p", orbitals["p"]}, --2s, 2p
-    
-    {"3s", orbitals["s"]}, {"3p", orbitals["p"]}, -- 3s, 3p
+    {"2s", orbitals["s"]}, -- 2s
+    {"2p", orbitals["p"]}, -- 2p
+    {"3s", orbitals["s"]}, -- 3s
+    {"3p", orbitals["p"]}, -- 3p
     {"4s", orbitals["s"]}, -- 4s
     {"3d", orbitals["d"]}, -- 3d
     {"4p", orbitals["p"]}, -- 4p
@@ -32,8 +33,7 @@ local levels = {
     {"6d", orbitals["d"]}, -- 6d
     {"7p", orbitals["p"]}, -- 7p
     
-    
-    n = 19 -- amount of levels, used  for iterating. n itself is not being considered
+    n = 19 -- amount of shells, used  for iterating though this table. n itself is not being considered
 }
 
 
@@ -61,78 +61,79 @@ function on.paint(gc)
         local s = "!!!"
         gc:setColorRGB(255, 20, 10)
         gc:drawString(s, w- gc:getStringWidth(s)*1.6, h-gc:getStringHeight(s)*1.6)
-        invalid = false
     end
     
 end
 
 
--- output = { protons, {{lev, length}, valence} }
--- lev[i] = { layer, electrons }
+-- output = { protons, {{shell, amount}, valence} }
+-- shells[i] = { shell, electrons }
 
 function drawDistribution(gc)
 
-    local lev = ((output[2])[1])[1]
-    local length = ((output[2])[1])[2]
+    local shells = ((output[2])[1])[1]
+    local amount = ((output[2])[1])[2]
     local valenceL = (output[2])[2]
     local valenceE = 0
+    
 
-    local nextX = 0
-    local neededLines = 1
+    local initialX = w/8.5
+    local nextX = initialX - w/15
+    local yOffset = 50
     local currentLine = 1
     local lastLine = 1
-    
-    -- Make sure the monster fits the screen
-    if valenceL >= 5 then neededLines = 2 end
-    if valenceL >= 7 then neededLines = 3 end
+    local lastBreak = 1
+    local y = 0
 
-    -- Draw the monster with using my incredible math techniques
-    for i = 1, length do
+    -- Draw each orbital, breaking to another line when needed
+    -- Behold my amazing math!
+    for i = 1, amount do
     
-        local s = (lev[i])[1]
-        local super = (lev[i])[2]
+        local s = (shells[i])[1]
+        local super = (shells[i])[2]
         
-        if string.find(s, 5) or string.find(s, 7) then
+        if i - lastBreak > 4 then
             currentLine = currentLine + 1
+            lastBreak = i
+            nextX = initialX * currentLine/2.6
+            yOffset = yOffset + 16
         end
+            
+        y = ( ( (h * currentLine)/4 )/6 ) + yOffset
         
-        if lastLine ~= currentLine then
-            nextX = w/8
-        end
-        
-        local y = ( ( (h * currentLine)/(neededLines + 1) )/3 ) + h/4.5
+
 
         gc:setFont("sansserif", "r", 16)
         gc:setColorRGB(0, 0, 0)
         nextX = gc:drawString(s, nextX, y, baseline) + 2
         
-        gc:setFont("sansserif", "r", 12)
+        gc:setFont("sansserif", "b", 12)
         gc:setColorRGB(255, 20, 10)
         nextX = gc:drawString(super, nextX, y, top) + 2
         
-        lastLine = currentLine  
+        lastLine = currentLine
     end
     
     -- Count valence electrons
 
-    for i = 1, levels["n"] do
-    -- lev[i] = { layer, electrons }
-        if lev[i] ~= nil then
-            if string.sub((lev[i])[1], 1, 1) == ""..valenceL then
-                valenceE = valenceE + (lev[i])[2]
+    for i = 1, shell_list["n"] do
+    -- shells[i] = { shell, electrons }
+        if shells[i] ~= nil then
+            if string.sub((shells[i])[1], 1, 1) == ""..valenceL then
+                valenceE = valenceE + (shells[i])[2]
             end
         end
     end
     
-    -- Draw valence layer number
+    -- Draw valence shell number
     
-    local nextX
+    nextX = 0
     local s = "VAL.: "
     
     -- identifier
     gc:setColorRGB(40, 80, 230)
     gc:setFont("sansserif", "b", 16)
-    nextX = gc:drawString(s, w - w/2, gc:getStringHeight(s)/1.7)
+    nextX = gc:drawString(s, w - w/2, gc:getStringHeight(s)/1.55)
     
     gc:setFont("sansserif", "r", 12)
     
@@ -148,7 +149,7 @@ function drawDistribution(gc)
     
     gc:setFont("sansserif", "r", 12)
     
-    -- valence electron layer
+    -- valence electron shell
     gc:setColorRGB(0, 0, 0)
     nextX = gc:drawString(valenceL, nextX, gc:getStringHeight(s))
 
@@ -165,11 +166,12 @@ function drawZ(gc)
     
     if protons ~= nil then
         p = ""..protons
+    else
+        p = "?"
     end
 
     --
     local zw = gc:getStringWidth(z)
-    local pw = gc:getStringWidth(p)
     --
     local zh = gc:getStringHeight(z)
     --
@@ -191,6 +193,7 @@ function on.enterKey()
     protons = tonumber(input)
     
     if protons ~= nil and protons > 0 then
+        invalid = false
         calculate()
     else 
         invalid = true
@@ -234,6 +237,8 @@ function on.backspaceKey()
         input = out
     end
     
+    -- Clear the screen when the input is modifier
+    output = nil
     screen:invalidate()
 end
 
@@ -241,64 +246,70 @@ function on.clearKey()
     input = ""
     protons = 0
     
+    -- Clear the screen when the input is modifier
+    output = nil
     screen:invalidate()
 end
 
 -- The function that is actually useful
 function calculate()
 
-    local rem = protons
+    local remaining = protons
     local valence = 1
-    local length = 0
-    local lev = {}
+    local amount = 0
+    local shells = {}
         
     -- For each level...
-    for i = 1, levels["n"] do
+    for i = 1, shell_list["n"] do
         
         local subtracted = 0
         
-        -- One by one to keep track until the layer is full
-        while rem > 0 and subtracted < (levels[i])[2] do
+        -- One by one, until the shell is full
+        while remaining > 0 and subtracted < (shell_list[i])[2] do
             
             subtracted = subtracted + 1
-            rem = rem - 1
+            remaining = remaining - 1
         end
         
         -- If any were considered, store it
         if subtracted > 0 then
         
-            local layer = (levels[i])[1]
+            local shell = (shell_list[i])[1]
         
-            lev[i] = { layer, subtracted }
-            length = length + 1
+            shells[i] = { shell, subtracted }
+            amount = amount + 1
             
-            -- Store the valence layer in a special way, for easy highlighting
-            -- Some boring checks are needed though...
+            -- Store the valence shell in a special way, for easy access
             if valence == "" then
                 valence = 1
             end
             
-            nLayer = tonumber(string.sub(layer, 1, 1))
+            local nShell = tonumber(string.sub(shell, 1, 1))
             
-            if valence < nLayer then
-                valence = nLayer
+            if valence < nShell then
+                valence = nShell
             end
             
         end
         
     end
+        
+    -- The proton number is probably too large if there are still electrons left to distribute
+    if remaining > 0 then
+        invalid = true
+    end
     
-    -- Debug stuff
+    --[[ Debug stuff
     print("<<<+>>>")
-    for i = 1, levels["n"] do
-        if lev[i] ~= nil then
-            print((lev[i])[1]..": "..(lev[i])[2])
+    for i = 1, shell_list["n"] do
+        if shells[i] ~= nil then
+            print((shells[i])[1]..": "..(shells[i])[2])
         end
     end
     print("Valence: "..valence)
-    print("Length: "..length)
+    print("Amount: "..amount)
     print("-------")
-    
+    --]]
         
-    output = { protons, {{lev, length}, valence} }
+    output = { protons, {{shells, amount}, valence} }
 end
