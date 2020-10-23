@@ -1,4 +1,4 @@
 # nspire_lua_scripts
-Scripts I occasionally write that are personally helpful for use on the TI-Nspire (tested on a CX II-T, non-CAS)
+Scripts I occasionally write to use on my TI-Nspire. Tested on a regular CX II-T.
 
-Please note that I'm really good with Lua, so I just make sure it works. Writing pretty cool is still beyond me.
+Note that I'm really not that great with Lua so I just try to make sure things work. Beware of that when reading this *thing*.
